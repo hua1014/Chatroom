@@ -1,0 +1,21 @@
+# 编译生成的文件
+*.exe
+*.o
+*.obj
+*.dll
+*.a
+
+# 构建目录
+build/
+bin/
+
+# 临时文件
+*.log
+*.tmp
+
+# VS Code 临时状态
+.vscode/*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
