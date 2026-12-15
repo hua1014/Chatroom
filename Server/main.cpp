@@ -43,7 +43,7 @@ int main(){
         return 1;
     }
     cout << "服务器启动成功"<<endl;
-    cout << "正在监听端口：" << SERVER_PORT << endl;
+    cout << "正在监听端口：" << SERVER_PORT << endl;                                                                                                                                                                                                                                                                                     
     cout << "输入回车键关闭服务器。" << endl;
     
     
@@ -61,7 +61,7 @@ int main(){
         inet_ntop(AF_INET, &clientAddr.sin_addr, ip, sizeof(ip));
         cout << "客户端已连接，IP地址: " << ip << ", 端口: " << ntohs(clientAddr.sin_port) << endl;
     }
-    
+
     
     closesocket(serverSocket);
     WSACleanup();
