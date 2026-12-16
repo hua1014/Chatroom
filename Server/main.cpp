@@ -1,3 +1,4 @@
+#include <cstddef>
 #include<iostream>
 #include<winsock2.h>
 #include<ws2tcpip.h>
@@ -11,6 +12,7 @@ void handleClient(SOCKET clientSocket){
     cout << "处理客户端线程启动。" << clientSocket << endl;
 
     char buffer[1024];
+    string pending;  //暂存尚未处理的数据
 
     while(true){
         int bytesReceived = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
@@ -22,12 +24,25 @@ void handleClient(SOCKET clientSocket){
             cerr << "接收消息失败: " << WSAGetLastError() << endl;
             break;
         }
+        //将本次收到的数据追加到缓存区
+        pending.append(buffer,bytesReceived);
+        if(pending.size() > 4096){
+            cerr << "消息过长，断开客户端！。" << endl;
+            break;
+        }
+        //不断寻找完整消息
+        size_t pos;
 
-        buffer[bytesReceived] = '\0';
-        cout << "收到消息: " << buffer << endl;
+        while((pos = pending.find('\n')) != string::npos){
+            string message = pending.substr(0,pos);
 
-        // 将消息发送回客户端
-        send(clientSocket, buffer, bytesReceived, 0);
+            //去掉已经处理的信息
+            pending.erase(0,pos);
+
+            //处理完整消息
+            cout << "收到完整消息: " << message << endl;
+        }
+
 
     }
 
@@ -101,7 +116,7 @@ int main(){
         // 为每个客户端创建一个新线程
         thread clientThread(handleClient, clientSocket);
 
-        // 分离线程，使其在后台运行
+        // 分离线程，使其在后台运行 
         clientThread.detach();
 
     }
