@@ -1,6 +1,7 @@
 #include<iostream>
 #include<winsock2.h>
 #include<ws2tcpip.h>
+#include<windows.h>
 #include<thread>
 #include<vector>
 using namespace std;
@@ -36,6 +37,10 @@ void handleClient(SOCKET clientSocket){
 
 
 int main(){
+    // 让 Windows 控制台按 UTF-8 接收输入和显示输出，保证中文不会乱码。
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
         cerr << "WSAStartup 初始化失败: " << WSAGetLastError() << endl;
@@ -76,7 +81,6 @@ int main(){
     }
     cout << "服务器启动成功"<<endl;
     cout << "正在监听端口：" << SERVER_PORT << endl;
-    cout << "输入回车键关闭服务器。" << endl;
     
     
     while(true){
