@@ -22,6 +22,7 @@ namespace Protocol {
     constexpr char LOGIN_RESULT[] = "login_result";
     constexpr char MESSAGE[] = "message";
     constexpr char LIST_RESULT[] = "list_result";
-    constexpr char ERROR[] = "error";
+    // 不能命名为 ERROR：Windows 头文件会把 ERROR 定义成宏。
+    constexpr char ERROR_MESSAGE[] = "error";
 
 }
