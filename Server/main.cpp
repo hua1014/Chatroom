@@ -1,8 +1,40 @@
 #include<iostream>
 #include<winsock2.h>
 #include<ws2tcpip.h>
+#include<thread>
+#include<vector>
 using namespace std;
 const int SERVER_PORT = 8888;
+
+void handleClient(SOCKET clientSocket){
+    cout << "处理客户端线程启动。" << clientSocket << endl;
+
+    char buffer[1024];
+
+    while(true){
+        int bytesReceived = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+        if (bytesReceived == 0) {
+            cout << "客户端已断开连接。" << endl;
+            break;
+        }
+        else if (bytesReceived < 0) {
+            cerr << "接收消息失败: " << WSAGetLastError() << endl;
+            break;
+        }
+
+        buffer[bytesReceived] = '\0';
+        cout << "收到消息: " << buffer << endl;
+
+        // 将消息发送回客户端
+        send(clientSocket, buffer, bytesReceived, 0);
+
+    }
+
+    closesocket(clientSocket);
+
+}
+
+
 int main(){
     WSADATA wsaData;
     if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
@@ -60,6 +92,14 @@ int main(){
         char ip[INET_ADDRSTRLEN]{};
         inet_ntop(AF_INET, &clientAddr.sin_addr, ip, sizeof(ip));
         cout << "客户端已连接，IP地址: " << ip << ", 端口: " << ntohs(clientAddr.sin_port) << endl;
+
+                
+        // 为每个客户端创建一个新线程
+        thread clientThread(handleClient, clientSocket);
+
+        // 分离线程，使其在后台运行
+        clientThread.detach();
+
     }
     
     
