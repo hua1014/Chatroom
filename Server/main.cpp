@@ -5,50 +5,55 @@
 #include<windows.h>
 #include<thread>
 #include<vector>
+#include"ClientHandler.hpp"
+#include "ClientManager.hpp"
 using namespace std;
 const int SERVER_PORT = 8888;
 
-void handleClient(SOCKET clientSocket){
-    cout << "处理客户端线程启动。" << clientSocket << endl;
 
-    char buffer[1024];
-    string pending;  //暂存尚未处理的数据
+   //已在他处实现
 
-    while(true){
-        int bytesReceived = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
-        if (bytesReceived == 0) {
-            cout << "客户端已断开连接。" << endl;
-            break;
-        }
-        else if (bytesReceived < 0) {
-            cerr << "接收消息失败: " << WSAGetLastError() << endl;
-            break;
-        }
-        //将本次收到的数据追加到缓存区
-        pending.append(buffer,bytesReceived);
-        if(pending.size() > 4096){
-            cerr << "消息过长，断开客户端！。" << endl;
-            break;
-        }
-        //不断寻找完整消息
-        size_t pos;
+// void handleClient(SOCKET clientSocket){
+//     cout << "处理客户端线程启动。" << clientSocket << endl;
 
-        while((pos = pending.find('\n')) != string::npos){
-            string message = pending.substr(0,pos);
+//     char buffer[1024];
+//     string pending;  //暂存尚未处理的数据
 
-            //去掉已经处理的信息
-            pending.erase(0,pos);
+//     while(true){
+//         int bytesReceived = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+//         if (bytesReceived == 0) {
+//             cout << "客户端已断开连接。" << endl;
+//             break;
+//         }
+//         else if (bytesReceived < 0) {
+//             cerr << "接收消息失败: " << WSAGetLastError() << endl;
+//             break;
+//         }
+//         //将本次收到的数据追加到缓存区
+//         pending.append(buffer,bytesReceived);
+//         if(pending.size() > 4096){
+//             cerr << "消息过长，断开客户端！。" << endl;
+//             break;
+//         }
+//         //不断寻找完整消息
+//         size_t pos;
 
-            //处理完整消息
-            cout << "收到完整消息: " << message << endl;
-        }
+//         while((pos = pending.find('\n')) != string::npos){
+//             string message = pending.substr(0,pos);
+
+//             //去掉已经处理的信息
+//             pending.erase(0,pos);
+
+//             //处理完整消息
+//             cout << "收到完整消息: " << message << endl;
+//         }
 
 
-    }
+//     }
 
-    closesocket(clientSocket);
+//     closesocket(clientSocket);
 
-}
+// }
 
 
 int main(){
@@ -97,7 +102,8 @@ int main(){
     cout << "服务器启动成功"<<endl;
     cout << "正在监听端口：" << SERVER_PORT << endl;
     
-    // 主体实现部分
+    ClientManager clientManager;
+
     while(true){
         sockaddr_in clientAddr{};
         int clientAddrLen = sizeof(clientAddr);
@@ -108,7 +114,7 @@ int main(){
         // 检查是否成功接受客户端连接
         if (clientSocket == INVALID_SOCKET) {
             cerr << "接受客户端连接失败: " << WSAGetLastError() << endl;
-            break;
+            continue;;
         }
 
         //获取客户端的IP地址和端口号
@@ -118,7 +124,9 @@ int main(){
 
                 
         // 为每个客户端创建一个新线程
-        thread clientThread(handleClient, clientSocket);
+
+        //acceppt 循环中
+        thread clientThread(handleClient, clientSocket,&clientManager);
 
         // 分离线程，使其在后台运行 
         clientThread.detach();

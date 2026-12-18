@@ -1,56 +1,94 @@
 #include <iostream>
-#include "ClientManager.hpp"
+#include <string>
+#include <winsock2.h>
+#include <windows.h>
+#include "../Common/Message.hpp"
+
+#ifdef _MSC_VER
+#pragma comment(lib, "ws2_32")
+#endif
 
 using namespace std;
 
 int main() {
-    ClientManager manager;
+    // Windows 控制台默认是 GBK(936)，而源码和程序输出使用 UTF-8。
+    // 在程序启动时切换控制台输入/输出代码页，保证中文正常显示。
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
 
-    // 模拟两个客户端
-    SOCKET socket1 = 100;
-    SOCKET socket2 = 200;
+    WSADATA wsaData;
+    WSAStartup(MAKEWORD(2, 2), &wsaData);
 
-    // 1. 添加用户
-    cout << "添加 Alice: "
-         << manager.addClient("Alice", socket1) << endl;
+    SOCKET clientSocket = socket(
+        AF_INET,
+        SOCK_STREAM,
+        IPPROTO_TCP
+    );
 
-    cout << "添加 Bob: "
-         << manager.addClient("Bob", socket2) << endl;
+    sockaddr_in serverAddr{};
+    serverAddr.sin_family = AF_INET;
+    serverAddr.sin_port = htons(8888);
+    serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
 
-    // 2. 尝试重复添加
-    cout << "重复添加 Alice: "
-         << manager.addClient("Alice", 300) << endl;
-
-    // 3. 根据用户名查找 Socket
-    SOCKET result;
-
-    if (manager.findClient("Alice", result)) {
-        cout << "Alice 的 Socket: "
-             << result << endl;
+    if (connect(
+        clientSocket,
+        (sockaddr*)&serverAddr,
+        sizeof(serverAddr)
+    ) == SOCKET_ERROR) {
+        cout << "连接服务器失败" << endl;
+        closesocket(clientSocket);
+        WSACleanup();
+        return 1;
     }
 
-    // 4. 根据 Socket 查找用户名
+    cout << "连接服务器成功" << endl;
+
     string name;
+    cout << "请输入用户名：";
+    cin >> name;
 
-    if (manager.getUsername(socket2, name)) {
-        cout << "Socket 200 对应用户: "
-             << name << endl;
+    Json message = {
+        {"type", "login"},
+        {"name", name}
+    };
+
+    string data = message.dump() + "\n";
+
+    send(
+        clientSocket,
+        data.c_str(),
+        static_cast<int>(data.size()),
+        0
+    );
+
+    char buffer[1024]{};
+
+    int ret = recv(
+        clientSocket,
+        buffer,
+        sizeof(buffer) - 1,
+        0
+    );
+
+    if (ret > 0) {
+        buffer[ret] = '\0';
+
+        try {
+            Json response = Json::parse(buffer);
+
+            cout << "服务器返回：" << response.dump(4) << endl;
+        }
+        catch (...) {
+            cout << "服务器返回的数据无法解析" << endl;
+        }
     }
 
-    // 5. 获取在线用户
-    cout << "当前在线用户：" << endl;
+    cout << "按回车退出..." << endl;
+    cin.ignore();
+    cin.get();
 
-    vector<string> users = manager.getOnlineUsers();
-
-    for (const auto& user : users) {
-        cout << user << endl;
-    }
-
-    // 6. 删除 Bob
-    manager.removeClient(socket2);
-
-    cout << "删除 Bob 后的在线人数: "
-         << manager.getOnlineUsers().size() << endl;
+    closesocket(clientSocket);
+    WSACleanup();
 
     return 0;
 }
