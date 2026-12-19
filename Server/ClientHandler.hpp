@@ -1,11 +1,16 @@
 #pragma once
 #include "../Common/Protocol.hpp"
 #include "../Common/Message.hpp"
+#include "ServerContext.hpp"
 #include <winsock2.h>
 #include "ClientManager.hpp"
 #include<string.h>
 using namespace std;
-void handleClient(SOCKET clientSocket, ClientManager* manager);
+void handleClient(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    ServerContext* context
+);
 bool sendAll(SOCKET clientSocket, const string& data);
 bool sendJson(SOCKET clientSocket, const Json& message);
 void processLogin(
@@ -14,7 +19,6 @@ void processLogin(
     const Json& message,
     bool& loggedIn
 );
-void handleClient(SOCKET clientSocket, ClientManager* manager);
 void processPrivateChat(
     SOCKET clientSocket,
     ClientManager* manager,
@@ -24,7 +28,8 @@ void processMessage(
     SOCKET clientSocket,
     ClientManager* manager,
     const Json& message,
-    bool& loggedIn
+    bool& loggedIn,
+    bool& shouldClose
 ) ;
 void broadcastMessage(
     SOCKET clientSocket,
