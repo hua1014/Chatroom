@@ -1,11 +1,13 @@
 #include"ClientManager.hpp"
+#include "../Common/Username.hpp"
 
 bool ClientManager::addClient(
     const std::string& name,
     SOCKET clientSocket
 ) {
     // 检查用户名是否合法
-    if (name.empty() || name.size() > 20) {
+    std::string reason;
+    if (!Protocol::validateUsername(name, reason)) {
         return false;
     }
 

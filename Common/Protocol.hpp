@@ -1,15 +1,12 @@
 #pragma once
 
-#include <cstddef>
+#include "ChatLimits.hpp"
 
 namespace Protocol {
 
     // 服务器配置
     constexpr int SERVER_PORT = 8888;
     constexpr int MAX_CLIENTS = 10;
-
-    // 消息限制
-    constexpr std::size_t MAX_MESSAGE_SIZE = 4096;
 
     // 消息类型：客户端 -> 服务器
     constexpr char LOGIN[] = "login";

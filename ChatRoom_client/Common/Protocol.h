@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../../Common/ChatLimits.hpp"
+
 // 小型即时通讯软件 ChatRoom 的公共协议常量。
 // 服务器和客户端必须使用同一份文件，禁止各自复制修改。
 namespace Protocol
@@ -7,8 +9,6 @@ namespace Protocol
     // ---------------- 网络参数 ----------------
     constexpr int SERVER_PORT = 8888;
     constexpr int MAX_CLIENTS = 10;
-    constexpr int MAX_MESSAGE_SIZE = 4096;   // 单条 JSON 消息的最大字节数（不含 '\n'）
-    constexpr int MAX_USERNAME_LENGTH = 20;  // 用户名字符数上限（不是字节数）
 
     constexpr char MESSAGE_DELIMITER = '\n';
     constexpr const char* DEFAULT_HOST = "127.0.0.1";
