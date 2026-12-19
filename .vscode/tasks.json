@@ -1,0 +1,74 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "ChatRoom: 创建服务端构建目录",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "$ErrorActionPreference = 'Stop'; [IO.Directory]::CreateDirectory('Server\\.build') | Out-Null"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "ChatRoom: 构建 server",
+            "type": "process",
+            "dependsOn": "ChatRoom: 创建服务端构建目录",
+            "command": "g++.exe",
+            "args": [
+                "-std=c++17", "-g", "-O0", "-Wall", "-Wextra", "-pthread",
+                "-finput-charset=UTF-8", "-fexec-charset=UTF-8",
+                "Server/main.cpp", "Server/ClientHandler.cpp", "Server/ClientManager.cpp",
+                "-o", "Server/.build/main.cpp.exe", "-lws2_32"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": {
+                "base": "$gcc",
+                "fileLocation": ["relative", "${workspaceFolder}"]
+            },
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "ChatRoom: 配置 client",
+            "type": "process",
+            "command": "cmake.exe",
+            "args": [
+                "-S", ".", "-B", "build", "-G", "Ninja",
+                "-DCMAKE_BUILD_TYPE=Debug", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/ChatRoom_client",
+                "env": { "CXX": "g++.exe" }
+            },
+            "problemMatcher": [],
+            "hide": true
+        },
+        {
+            "label": "ChatRoom: 构建 client",
+            "type": "process",
+            "dependsOn": "ChatRoom: 配置 client",
+            "command": "cmake.exe",
+            "args": ["--build", "build", "--target", "ChatRoomClient"],
+            "options": { "cwd": "${workspaceFolder}/ChatRoom_client" },
+            "problemMatcher": "$gcc",
+            "group": "build"
+        },
+        {
+            "label": "ChatRoom: 等待本地服务端",
+            "type": "process",
+            "dependsOn": "ChatRoom: 构建 client",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-Command",
+                "$ErrorActionPreference = 'Stop'; $ip = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties(); for ($i = 0; $i -lt 240; $i++) { if ($ip.GetActiveTcpListeners().Port -contains 8888) { exit 0 }; Start-Sleep -Milliseconds 250 }; throw 'ChatRoom server timeout (port 8888)'"
+            ],
+            "problemMatcher": [],
+            "hide": true
+        }
+    ]
+}

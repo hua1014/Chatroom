@@ -1,0 +1,3 @@
+# Only trust the libstdc++ pretty-printers shipped with this MSYS2 installation.
+add-auto-load-safe-path $datadir/../../bin/libstdc++-6.dll-gdb.py
+set disassembly-flavor intel
