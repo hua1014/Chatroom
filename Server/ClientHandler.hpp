@@ -26,3 +26,8 @@ void processMessage(
     const Json& message,
     bool& loggedIn
 ) ;
+void broadcastMessage(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    const Json& message
+);

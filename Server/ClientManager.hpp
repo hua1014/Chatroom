@@ -5,6 +5,7 @@
 #include<string>
 #include<vector>
 #include<mutex>
+#include <utility>
 
 class ClientManager{
 private:
@@ -38,4 +39,6 @@ public:
 
     // 检查用户名是否已经存在
     bool isUsernameTaken(const std::string& name);
+    // 获取所有在线用户及其 Socket
+    std::vector<std::pair<std::string, SOCKET>> getAllClients();
 };

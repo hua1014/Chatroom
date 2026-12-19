@@ -324,6 +324,12 @@ void processMessage(
         manager,
         message);
     } 
+    else if (type == Protocol::BROADCAST) {
+    broadcastMessage(
+        clientSocket,
+        manager,
+        message);
+    }
     else {
         Json response = {
             {"type", "error"},
@@ -332,4 +338,71 @@ void processMessage(
 
         sendJson(clientSocket, response);
     }
+}
+
+
+// 群聊广播
+void broadcastMessage(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    const Json& message
+) {
+    // 1. 检查消息内容
+    if (!message.contains("content") ||
+        !message["content"].is_string()) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "缺少合法的消息内容"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    string content = message["content"];
+
+    if (content.empty() ||
+        content.size() > Protocol::MAX_MESSAGE_SIZE) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "消息内容不合法"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    // 2. 根据 Socket 获取发送者身份
+    string senderName;
+
+    if (!manager->getUsername(clientSocket, senderName)) {
+        return;
+    }
+
+    // 3. 构造转发消息
+    Json forwardMessage = {
+        {"type", "message"},
+        {"from", senderName},
+        {"content", content}
+    };
+
+    // 4. 获取所有在线用户
+    auto clients = manager->getAllClients();
+
+    // 5. 遍历并发送
+    for (const auto& client : clients) {
+        SOCKET targetSocket = client.second;
+
+        if (!sendJson(targetSocket, forwardMessage)) {
+            cerr << "向用户 "
+                 << client.first
+                 << " 发送群聊消息失败" << endl;
+        }
+    }
+
+    cout << "[群聊] "
+         << senderName << ": "
+         << content << endl;
 }
