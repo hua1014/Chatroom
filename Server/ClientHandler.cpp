@@ -1,12 +1,9 @@
 #include "ClientHandler.hpp"
-#include "../Common/Protocol.hpp"
-#include "../Common/Message.hpp"
-
 #include <iostream>
-#include <string>
-
+#include <mutex>
 using namespace std;
 
+mutex sendMutex;
 // 确保所有数据都发送出去
 bool sendAll(SOCKET clientSocket, const string& data) {
     int totalSent = 0;
@@ -33,6 +30,8 @@ bool sendAll(SOCKET clientSocket, const string& data) {
 
 // 发送 JSON 消息
 bool sendJson(SOCKET clientSocket, const Json& message) {
+    lock_guard<mutex> lock(sendMutex);
+
     string data = message.dump() + "\n";
     return sendAll(clientSocket, data);
 }
@@ -85,68 +84,7 @@ void processLogin(
     }
 }
 
-// 处理客户端发来的完整 JSON 消息
-void processMessage(
-    SOCKET clientSocket,
-    ClientManager* manager,
-    const Json& message,
-    bool& loggedIn
-) {
-    // 必须是 JSON 对象
-    if (!message.is_object() ||
-        !message.contains("type") ||
-        !message["type"].is_string()) {
 
-        Json response = {
-            {"type", "error"},
-            {"content", "消息格式错误"}
-        };
-
-        sendJson(clientSocket, response);
-        return;
-    }
-
-    string type = message["type"];
-
-
-    // 尚未登录，只允许登录
-    if (!loggedIn) {
-        if (type == Protocol::LOGIN) {
-            processLogin(
-                clientSocket,
-                manager,
-                message,
-                loggedIn
-            );
-        } else {
-            Json response = {
-                {"type", "error"},
-                {"content", "请先登录"}
-            };
-
-            sendJson(clientSocket, response);
-        }
-
-        return;
-    }
-
-    // 当前阶段暂时只实现登录
-    if (type == Protocol::LOGIN) {
-        Json response = {
-            {"type", "error"},
-            {"content", "请勿重复登录"}
-        };
-
-        sendJson(clientSocket, response);
-    } else {
-        Json response = {
-            {"type", "error"},
-            {"content", "该功能暂未实现"}
-        };
-
-        sendJson(clientSocket, response);
-    }
-}
 
 
 void handleClient(SOCKET clientSocket, ClientManager* manager) {
@@ -230,4 +168,168 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
     }
 
     closesocket(clientSocket);
+}
+
+
+// 处理私聊
+void processPrivateChat(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    const Json& message
+) {
+    // 检查目标用户名
+    if (!message.contains("to") ||
+        !message["to"].is_string()) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "缺少合法的接收者"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    // 检查消息内容
+    if (!message.contains("content") ||
+        !message["content"].is_string()) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "缺少合法的消息内容"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    string targetName = message["to"];
+    string content = message["content"];
+
+    if (targetName.empty() || content.empty() ||
+        content.size() > Protocol::MAX_MESSAGE_SIZE) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "接收者或消息内容不合法"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    // 根据当前 Socket 获取发送者身份
+    string senderName;
+
+    if (!manager->getUsername(clientSocket, senderName)) {
+        return;
+    }
+
+    // 查找接收者
+    SOCKET targetSocket;
+
+    if (!manager->findClient(targetName, targetSocket)) {
+        Json response = {
+            {"type", "error"},
+            {"content", "该用户不在线"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    // 构造服务器转发的消息
+    Json forwardMessage = {
+        {"type", "message"},
+        {"from", senderName},
+        {"content", content}
+    };
+
+    // 转发给接收者
+    if (!sendJson(targetSocket, forwardMessage)) {
+        Json response = {
+            {"type", "error"},
+            {"content", "消息发送失败"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    cout << senderName << " -> "
+         << targetName << ": "
+         << content << endl;
+}
+
+
+
+// 处理客户端发来的完整 JSON 消息
+void processMessage(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    const Json& message,
+    bool& loggedIn
+) {
+    // 必须是 JSON 对象
+    if (!message.is_object() ||
+        !message.contains("type") ||
+        !message["type"].is_string()) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "消息格式错误"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    string type = message["type"];
+
+
+    // 尚未登录，只允许登录
+    if (!loggedIn) {
+        if (type == Protocol::LOGIN) {
+            processLogin(
+                clientSocket,
+                manager,
+                message,
+                loggedIn
+            );
+        } 
+        else {
+            Json response = {
+                {"type", "error"},
+                {"content", "请先登录"}
+            };
+
+            sendJson(clientSocket, response);
+        }
+
+        return;
+    }
+
+    // 当前阶段暂时只实现登录
+    if (type == Protocol::LOGIN) {
+        Json response = {
+            {"type", "error"},
+            {"content", "请勿重复登录"}
+        };
+
+        sendJson(clientSocket, response);
+    }
+    else if (type == Protocol::CHAT) {
+        processPrivateChat(
+        clientSocket,
+        manager,
+        message);
+    } 
+    else {
+        Json response = {
+            {"type", "error"},
+            {"content", "该功能暂未实现"}
+        };
+
+        sendJson(clientSocket, response);
+    }
 }
