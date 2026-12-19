@@ -31,3 +31,7 @@ void broadcastMessage(
     ClientManager* manager,
     const Json& message
 );
+void processUserList(
+    SOCKET clientSocket,
+    ClientManager* manager
+);
