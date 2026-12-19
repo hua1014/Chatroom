@@ -29,12 +29,29 @@ bool sendAll(SOCKET clientSocket, const string& data) {
 }
 
 
-// 发送 JSON 消息
-bool sendJson(SOCKET clientSocket, const Json& message) {
+// 发送前检查完整 JSON，换行分隔符不计入长度。
+static bool sendLine(SOCKET clientSocket, const string& line) {
     lock_guard<mutex> lock(sendMutex);
+    return sendAll(clientSocket, line);
+}
 
-    string data = message.dump() + "\n";
-    return sendAll(clientSocket, data);
+bool sendJson(SOCKET clientSocket, const Json& message) {
+    string data = message.dump();
+    if (data.size() > Protocol::MAX_MESSAGE_SIZE) {
+        data = Json{{"type", "error"}, {"content", "服务器响应超过协议长度上限"}}.dump();
+    }
+    return sendLine(clientSocket, data + "\n");
+}
+
+// 转发时增加了 from 字段，必须在发送给任何接收者之前重新检查长度。
+static bool prepareForward(SOCKET sender, const string& name, const string& content, string& line) {
+    line = Json{{"type", "message"}, {"from", name}, {"content", content}}.dump();
+    if (line.size() > Protocol::MAX_MESSAGE_SIZE) {
+        sendJson(sender, {{"type", "error"}, {"content", "转发消息过长，请缩短内容"}});
+        return false;
+    }
+    line.push_back('\n');
+    return true;
 }
 
 
@@ -297,14 +314,13 @@ void processPrivateChat(
     }
 
     // 构造服务器转发的消息
-    Json forwardMessage = {
-        {"type", "message"},
-        {"from", senderName},
-        {"content", content}
-    };
+    string line;
+    if (!prepareForward(clientSocket, senderName, content, line)) {
+        return;
+    }
 
     // 转发给接收者
-    if (!sendJson(targetSocket, forwardMessage)) {
+    if (!sendLine(targetSocket, line)) {
         Json response = {
             {"type", "error"},
             {"content", "消息发送失败"}
@@ -364,11 +380,10 @@ void broadcastMessage(
     }
 
     // 3. 构造转发消息
-    Json forwardMessage = {
-        {"type", "message"},
-        {"from", senderName},
-        {"content", content}
-    };
+    string line;
+    if (!prepareForward(clientSocket, senderName, content, line)) {
+        return;
+    }
 
     // 4. 获取所有在线用户
     auto clients = manager->getAllClients();
@@ -377,7 +392,7 @@ void broadcastMessage(
     for (const auto& client : clients) {
         SOCKET targetSocket = client.second;
 
-        if (!sendJson(targetSocket, forwardMessage)) {
+        if (!sendLine(targetSocket, line)) {
             cerr << "向用户 "
                  << client.first
                  << " 发送群聊消息失败" << endl;

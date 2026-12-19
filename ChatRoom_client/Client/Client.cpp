@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <chrono>
 #include <utility>
 
 namespace
@@ -143,16 +144,20 @@ Client::ReceiveResult Client::receiveMessage(std::string& message, int timeoutMs
         return ReceiveResult::Closed;
     }
 
+    // 整次调用共用一个截止时间，持续收到半包也能按时检查退出标志。
+    using namespace std::chrono;
+    const auto deadline = steady_clock::now() + milliseconds(std::max(0, timeoutMs));
     while (connected_.load())
     {
         fd_set readSet;
         FD_ZERO(&readSet);
         FD_SET(socket_, &readSet);
 
-        const int safeTimeout = timeoutMs < 0 ? 0 : timeoutMs;
+        const auto remaining = duration_cast<microseconds>(deadline - steady_clock::now()).count();
+        const auto waitUs = remaining > 0 ? remaining : 0;
         timeval timeout{};
-        timeout.tv_sec = safeTimeout / 1000;
-        timeout.tv_usec = (safeTimeout % 1000) * 1000;
+        timeout.tv_sec = static_cast<long>(waitUs / 1000000);
+        timeout.tv_usec = static_cast<long>(waitUs % 1000000);
 
         const int ready = select(0, &readSet, nullptr, nullptr, &timeout);
         if (ready == SOCKET_ERROR)
@@ -197,6 +202,10 @@ Client::ReceiveResult Client::receiveMessage(std::string& message, int timeoutMs
             lastError_.store(WSAEMSGSIZE);
             connected_.store(false);
             return ReceiveResult::Closed;
+        }
+        if (steady_clock::now() >= deadline)
+        {
+            return ReceiveResult::Timeout;
         }
     }
 
