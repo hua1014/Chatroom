@@ -1,6 +1,7 @@
 #include "ClientHandler.hpp"
 #include <iostream>
 #include <mutex>
+#include <algorithm>
 using namespace std;
 
 mutex sendMutex;
@@ -86,16 +87,20 @@ void processLogin(
 
 
 
-
-void handleClient(SOCKET clientSocket, ClientManager* manager) {
+void handleClient(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    ServerContext* context
+) {
     char buffer[1024];
     string pending;
 
     bool loggedIn = false;
+    bool shouldClose = false;
 
     cout << "一个客户端已连接" << endl;
 
-    while (true) {
+    while (!shouldClose) {
         int ret = recv(
             clientSocket,
             buffer,
@@ -108,8 +113,16 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
 
             size_t pos;
 
-            // 提取所有完整消息
+            
             while ((pos = pending.find('\n')) != string::npos) {
+                    // 检查完整消息长度
+                if (pos > Protocol::MAX_MESSAGE_SIZE) {
+                    cout << "消息超过最大长度！" << endl;
+                    shouldClose = true;
+                    break;
+                }
+
+                    // 提取所有完整消息
                 string message = pending.substr(0, pos);
                 pending.erase(0, pos + 1);
 
@@ -124,8 +137,10 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
                         clientSocket,
                         manager,
                         jsonMessage,
-                        loggedIn
+                        loggedIn,
+                        shouldClose
                     );
+
                 }
                 catch (const exception& e) {
                     cerr << "JSON 解析失败: "
@@ -138,11 +153,15 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
 
                     sendJson(clientSocket, response);
                 }
+                if (shouldClose) {
+                    break;
+                }
             }
 
             // 暂存区过大，防止客户端发送超长消息
             if (pending.size() > Protocol::MAX_MESSAGE_SIZE) {
                 cout << "客户端消息过长" << endl;
+                shouldClose = true;
                 break;
             }
         }
@@ -156,7 +175,7 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
         }
     }
 
-    // 如果已经登录，就从在线用户列表中删除
+// 1. 删除在线用户
     if (loggedIn) {
         string name;
 
@@ -167,7 +186,26 @@ void handleClient(SOCKET clientSocket, ClientManager* manager) {
         manager->removeClient(clientSocket);
     }
 
-    closesocket(clientSocket);
+// 2. 从活动 Socket 列表中删除
+{
+    std::lock_guard<std::mutex> lock(context->socketMutex);
+
+    auto& sockets = context->activeSockets;
+
+    sockets.erase(
+        std::remove(
+            sockets.begin(),
+            sockets.end(),
+            clientSocket
+        ),
+        sockets.end()
+    );
+}
+
+// 3. 由当前客户端线程关闭自己的 Socket
+closesocket(clientSocket);
+
+cout << "客户端线程结束" << endl;
 }
 
 
@@ -356,8 +394,19 @@ void processMessage(
     SOCKET clientSocket,
     ClientManager* manager,
     const Json& message,
-    bool& loggedIn
+    bool& loggedIn,
+    bool& shouldClose
 ) {
+    // 处理客户端主动退出
+    if (message.is_object() &&
+        message.contains("type") &&
+        message["type"].is_string() &&
+        message["type"] == Protocol::QUIT) {
+
+        cout << "客户端请求退出" << endl;
+        shouldClose = true;
+        return;
+    }
     // 必须是 JSON 对象
     if (!message.is_object() ||
         !message.contains("type") ||

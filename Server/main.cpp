@@ -7,6 +7,8 @@
 #include<vector>
 #include"ClientHandler.hpp"
 #include "ClientManager.hpp"
+#include "ServerContext.hpp"
+
 using namespace std;
 const int SERVER_PORT = 8888;
 
@@ -103,39 +105,127 @@ int main(){
     cout << "正在监听端口：" << SERVER_PORT << endl;
     
     ClientManager clientManager;
+    ServerContext context;
 
-    while(true){
-        sockaddr_in clientAddr{};
-        int clientAddrLen = sizeof(clientAddr);
+    // 保存所有客户端线程
+// clientThreads 由主线程统一添加和回收
 
-        // 等待连接
-        SOCKET clientSocket = accept(serverSocket, (sockaddr*)&clientAddr, &clientAddrLen);
-        
-        // 检查是否成功接受客户端连接
-        if (clientSocket == INVALID_SOCKET) {
-            cerr << "接受客户端连接失败: " << WSAGetLastError() << endl;
-            continue;;
+    cout << "服务器运行中，输入回车关闭服务器。" << endl;
+
+// 单独的控制线程负责接收关闭指令
+    thread consoleThread([&context]() {
+        cin.get();
+
+        context.running.store(false);
+
+        cout << "收到服务器关闭请求！" << endl;
+    });
+
+// 主线程持续监听
+    while (context.running.load()) {
+
+        fd_set readSet;
+        FD_ZERO(&readSet);
+        FD_SET(serverSocket, &readSet);
+
+        timeval timeout{};
+        timeout.tv_sec = 0;
+        timeout.tv_usec = 500000;
+
+        int ready = select(
+            0,
+            &readSet,
+            nullptr,
+            nullptr,
+            &timeout
+        );
+
+        if (ready == SOCKET_ERROR) {
+            if (!context.running.load()) {
+                break;
+            }
+
+            cout << "select 失败："
+                 << WSAGetLastError() << endl;
+            break;
         }
 
-        //获取客户端的IP地址和端口号
-        char ip[INET_ADDRSTRLEN]{};
-        inet_ntop(AF_INET, &clientAddr.sin_addr, ip, sizeof(ip));
-        cout << "客户端已连接，IP地址: " << ip << ", 端口: " << ntohs(clientAddr.sin_port) << endl;
+        if (ready == 0) {
+            continue;
+        }
 
-                
-        // 为每个客户端创建一个新线程
+        SOCKET clientSocket = accept(
+            serverSocket,
+            nullptr,
+            nullptr
+        );
 
-        //acceppt 循环中
-        thread clientThread(handleClient, clientSocket,&clientManager);
+        if (clientSocket == INVALID_SOCKET) {
+            if (!context.running.load()) {
+                break;
+            }
 
-        // 分离线程，使其在后台运行 
-        clientThread.detach();
+            cout << "accept 失败："
+                 << WSAGetLastError() << endl;
+            continue;
+        }
 
+        if (!context.running.load()) {
+            closesocket(clientSocket);
+            break;
+        }
+
+    // 记录活动 Socket
+        {
+            lock_guard<mutex> lock(context.socketMutex);
+            context.activeSockets.push_back(clientSocket);
+        }
+
+        cout << "新客户端连接成功！" << endl;
+
+    // 创建并保存线程
+        context.clientThreads.emplace_back(
+            handleClient,
+            clientSocket,
+            &clientManager,
+            &context
+        );
+}
+    
+    
+    // 第一步：停止监听新连接
+    closesocket(serverSocket);
+
+    cout << "服务器停止接受新连接。" << endl;
+
+// 第二步：等待控制线程结束
+    if (consoleThread.joinable()) {
+        consoleThread.join();
     }
 
-    //最终公式：清理资源
-    closesocket(serverSocket);
+// 第三步：通知所有客户端停止通信
+    {
+        std::lock_guard<std::mutex> lock(context.socketMutex);
+
+        for (SOCKET s : context.activeSockets) {
+            shutdown(s, SD_BOTH);
+        }
+    }
+
+    cout << "已通知所有客户端线程退出。" << endl;
+
+// 第四步：等待所有客户端线程结束
+    for (auto& t : context.clientThreads) {
+        if (t.joinable()) {
+            t.join();
+        }
+    }
+
+    cout << "所有客户端线程已结束。" << endl;
+
+// 第五步：释放 Winsock
     WSACleanup();
-    cout << "服务器已关闭" << endl;
+
+    cout << "服务器已安全关闭。" << endl;
     return 0;
 }
