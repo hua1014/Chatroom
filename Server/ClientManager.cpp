@@ -91,3 +91,21 @@ bool ClientManager::isUsernameTaken(const std::string& name) {
 
     return clients.count(name) > 0;
 }
+
+std::vector<std::pair<std::string, SOCKET>>
+ClientManager::getAllClients() {
+
+    std::lock_guard<std::mutex> lock(clientsMutex);
+
+    std::vector<std::pair<std::string, SOCKET>> result;
+
+    for (const auto& client : clients) {
+        result.push_back({
+            client.first,
+            client.second
+        });
+    }
+
+    return result;
+}
+

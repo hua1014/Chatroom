@@ -263,6 +263,94 @@ void processPrivateChat(
 
 
 
+
+
+// 群聊广播
+void broadcastMessage(
+    SOCKET clientSocket,
+    ClientManager* manager,
+    const Json& message
+) {
+    // 1. 检查消息内容
+    if (!message.contains("content") ||
+        !message["content"].is_string()) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "缺少合法的消息内容"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    string content = message["content"];
+
+    if (content.empty() ||
+        content.size() > Protocol::MAX_MESSAGE_SIZE) {
+
+        Json response = {
+            {"type", "error"},
+            {"content", "消息内容不合法"}
+        };
+
+        sendJson(clientSocket, response);
+        return;
+    }
+
+    // 2. 根据 Socket 获取发送者身份
+    string senderName;
+
+    if (!manager->getUsername(clientSocket, senderName)) {
+        return;
+    }
+
+    // 3. 构造转发消息
+    Json forwardMessage = {
+        {"type", "message"},
+        {"from", senderName},
+        {"content", content}
+    };
+
+    // 4. 获取所有在线用户
+    auto clients = manager->getAllClients();
+
+    // 5. 遍历并发送
+    for (const auto& client : clients) {
+        SOCKET targetSocket = client.second;
+
+        if (!sendJson(targetSocket, forwardMessage)) {
+            cerr << "向用户 "
+                 << client.first
+                 << " 发送群聊消息失败" << endl;
+        }
+    }
+
+    cout << "[群聊] "
+         << senderName << ": "
+         << content << endl;
+}
+
+// 处理在线用户列表请求
+void processUserList(
+    SOCKET clientSocket,
+    ClientManager* manager
+) {
+    // 获取在线用户
+    std::vector<std::string> users =
+        manager->getOnlineUsers();
+
+    // 构造响应消息
+    Json response = {
+        {"type", Protocol::LIST_RESULT},
+        {"users", users}
+    };
+
+    // 返回给请求者
+    if (!sendJson(clientSocket, response)) {
+        cerr << "在线用户列表发送失败！" << endl;
+    }
+}
 // 处理客户端发来的完整 JSON 消息
 void processMessage(
     SOCKET clientSocket,
@@ -309,8 +397,9 @@ void processMessage(
         return;
     }
 
-    // 当前阶段暂时只实现登录
+
     if (type == Protocol::LOGIN) {
+        //拒绝重复登陆
         Json response = {
             {"type", "error"},
             {"content", "请勿重复登录"}
@@ -319,15 +408,31 @@ void processMessage(
         sendJson(clientSocket, response);
     }
     else if (type == Protocol::CHAT) {
-        processPrivateChat(
+        //私聊
+    processPrivateChat(
         clientSocket,
         manager,
         message);
     } 
+    else if (type == Protocol::BROADCAST) {
+        //广播
+    broadcastMessage(
+        clientSocket,
+        manager,
+        message);
+    }
+    else if (type == Protocol::LIST) {
+        //在线用户列表
+    processUserList(
+        clientSocket,
+        manager
+    );
+}
     else {
+        //敬请期待
         Json response = {
             {"type", "error"},
-            {"content", "该功能暂未实现"}
+            {"content", "该功能暂未实现，敬请期待"}
         };
 
         sendJson(clientSocket, response);
