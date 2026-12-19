@@ -1,0 +1,53 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "ChatRoom: 调试 server",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}\\Server\\.build\\main.cpp.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}\\Server",
+            "externalConsole": true,
+            "MIMode": "gdb",
+            "miDebuggerPath": "gdb.exe",
+            "setupCommands": [
+                { "text": "source ${workspaceFolder}/.vscode/gdbinit" },
+                { "text": "-enable-pretty-printing", "ignoreFailures": true }
+            ],
+            "preLaunchTask": "ChatRoom: 构建 server"
+        },
+        {
+            "name": "ChatRoom: 联调 client",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}\\ChatRoom_client\\build\\ChatRoomClient.exe",
+            "args": [
+                "127.0.0.1",
+                "8888"
+            ],
+            "cwd": "${workspaceFolder}\\ChatRoom_client\\build",
+            "externalConsole": true,
+            "MIMode": "gdb",
+            "miDebuggerPath": "gdb.exe",
+            "setupCommands": [
+                { "text": "source ${workspaceFolder}/.vscode/gdbinit" },
+                { "text": "-enable-pretty-printing", "ignoreFailures": true }
+            ],
+            "preLaunchTask": "ChatRoom: 等待本地服务端",
+            "presentation": {
+                "hidden": true
+            }
+        }
+    ],
+    "compounds": [
+        {
+            "name": "ChatRoom: 同时调试 server + client",
+            "configurations": [
+                "ChatRoom: 调试 server",
+                "ChatRoom: 联调 client"
+            ],
+            "stopAll": true
+        }
+    ]
+}
