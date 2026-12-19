@@ -100,7 +100,27 @@ void handleClient(
 
     cout << "一个客户端已连接" << endl;
 
-    while (!shouldClose) {
+    // 定期检查关服信号，避免空闲连接一直阻塞在 recv()。
+    while (!shouldClose && context->running.load()) {
+        fd_set readSet;
+        FD_ZERO(&readSet);
+        FD_SET(clientSocket, &readSet);
+
+        timeval timeout{};
+        timeout.tv_usec = 250000;  // 250 ms
+        int ready = select(0, &readSet, nullptr, nullptr, &timeout);
+        if (!context->running.load()) {
+            break;
+        }
+        if (ready == SOCKET_ERROR) {
+            int error = WSAGetLastError();
+            cerr << "客户端 select 失败：" << error << endl;
+            break;
+        }
+        if (ready == 0) {
+            continue;
+        }
+
         int ret = recv(
             clientSocket,
             buffer,
