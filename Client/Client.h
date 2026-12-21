@@ -20,7 +20,7 @@
 #include <mutex>
 #include <string>
 
-#include "../Common/Protocol.h"
+#include "Protocol.h"
 
 class Client
 {

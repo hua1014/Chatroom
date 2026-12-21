@@ -8,10 +8,18 @@
 # 构建目录
 build/
 bin/
+.build/
+
+# Python 测试缓存
+__pycache__/
+*.pyc
 
 # 临时文件
 *.log
 *.tmp
+
+# JetBrains IDE
+.idea/
 
 # VS Code 临时状态
 .vscode/*.log

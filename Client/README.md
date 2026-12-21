@@ -26,8 +26,8 @@
 | `Client/main.cpp` | 程序入口、参数解析、控制台 UTF-8 设置 |
 | `Client/Client.h` / `Client.cpp` | Winsock 网络层：连接、收发、按行分帧 |
 | `Client/ChatManager.h` / `ChatManager.cpp` | 业务层：登录、命令解析、消息处理、接收线程 |
-| `Common/Protocol.h` | 端口、长度限制、消息类型、字段名常量 |
-| `Common/Message.h` | JSON 消息构造与解析辅助函数 |
+| `Client/Protocol.h` | 端口、长度限制、消息类型、字段名常量 |
+| `Client/Message.h` | JSON 消息构造与解析辅助函数 |
 | `third_party/nlohmann/json.hpp` | nlohmann/json 3.11.3 单头文件（MIT） |
 | `Tests/mock_server.py` | **仅用于客户端自测** 的 Python 模拟服务器 |
 | `Tests/test_client.py` | 自动启动多个客户端并进行端到端测试 |
@@ -126,9 +126,9 @@ void displayMessage(const std::string& from, const std::string& content);
 
 与最初讨论稿相比，发送类函数和 `login()` 返回 `bool` 以便报告失败，函数名称未变。
 
-### 公共协议文件
+### 客户端协议文件
 
-`Common/Protocol.h` 和 `Common/Message.h` 提供的是服务器、客户端共用的常量和
+`Client/Protocol.h` 和 `Client/Message.h` 提供的是客户端使用的常量和
 消息构造函数。消息方向、字段和格式仍以小组确定的协议为准：
 
 | 功能 | 客户端发送 | 服务器返回 |
@@ -209,7 +209,7 @@ python Tests\test_client.py
 
 ### C++ 服务端本机联调
 
-在 `ChatRoom_client` 目录构建客户端后，确保 MinGW 的 `g++` 在 PATH 中，运行
+在项目根目录构建客户端后，确保 MinGW 的 `g++` 在 PATH 中，运行
 `python Tests/test_cpp_server.py`。脚本用临时入口让 C++ 服务端仅监听
 `127.0.0.1` 的动态端口，验证中文昵称、私聊与群聊的转发长度边界及正常退出。
 持续半包场景由独立的本机 Socket 测试覆盖。跨设备连通性仍需在实际网络中验证。

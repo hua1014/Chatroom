@@ -1,3 +1,0 @@
-# 让 clangd 使用 CMake 生成的编译数据库（由 tools/build_cmake.bat 配置）
-CompileFlags:
-  CompilationDatabase: build

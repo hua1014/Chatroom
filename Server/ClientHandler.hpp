@@ -1,6 +1,6 @@
 #pragma once
-#include "../Common/Protocol.hpp"
-#include "../Common/Message.hpp"
+#include "Protocol.hpp"
+#include "Message.hpp"
 #include "ServerContext.hpp"
 #include <winsock2.h>
 #include "ClientManager.hpp"
