@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "Client.h"
-#include "../Common/Message.h"
+#include "Message.h"
 
 class ChatManager
 {

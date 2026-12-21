@@ -2,7 +2,7 @@
 #include <string>
 #include <winsock2.h>
 #include <windows.h>
-#include "../Common/Message.hpp"
+#include "../Server/Message.hpp"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "ws2_32")

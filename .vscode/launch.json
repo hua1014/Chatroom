@@ -5,7 +5,7 @@
             "name": "ChatRoom: 调试 server",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}\\Server\\.build\\main.cpp.exe",
+            "program": "${workspaceFolder}\\build\\ChatRoomServer.exe",
             "args": [],
             "cwd": "${workspaceFolder}\\Server",
             "externalConsole": true,
@@ -15,18 +15,18 @@
                 { "text": "source ${workspaceFolder}/.vscode/gdbinit" },
                 { "text": "-enable-pretty-printing", "ignoreFailures": true }
             ],
-            "preLaunchTask": "ChatRoom: 构建 server"
+            "preLaunchTask": "ChatRoom: 构建项目"
         },
         {
             "name": "ChatRoom: 联调 client",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}\\ChatRoom_client\\build\\ChatRoomClient.exe",
+            "program": "${workspaceFolder}\\build\\ChatRoomClient.exe",
             "args": [
                 "127.0.0.1",
                 "8888"
             ],
-            "cwd": "${workspaceFolder}\\ChatRoom_client\\build",
+            "cwd": "${workspaceFolder}\\build",
             "externalConsole": true,
             "MIMode": "gdb",
             "miDebuggerPath": "gdb.exe",

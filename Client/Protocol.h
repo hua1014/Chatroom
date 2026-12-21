@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Common/ChatLimits.hpp"
+#include "../Common/ChatLimits.hpp"
 
 // 小型即时通讯软件 ChatRoom 的公共协议常量。
 // 服务器和客户端必须使用同一份文件，禁止各自复制修改。

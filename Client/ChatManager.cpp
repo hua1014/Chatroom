@@ -1,5 +1,5 @@
 #include "ChatManager.h"
-#include "../../Common/Username.hpp"
+#include "../Common/Username.hpp"
 
 #include <chrono>
 #include <cctype>

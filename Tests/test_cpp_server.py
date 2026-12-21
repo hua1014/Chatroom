@@ -10,7 +10,7 @@ from pathlib import Path
 
 from test_client import ClientProcess, ROOT
 
-SERVER = ROOT.parent / "Server"
+SERVER = ROOT / "Server"
 
 
 def encode(obj):
@@ -42,8 +42,8 @@ class ChatIntegration(unittest.TestCase):
 """)
         entry.write_text(source, encoding="utf-8")
         subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-pthread",
-                        "-I", SERVER, entry, SERVER / "ClientHandler.cpp",
-                        SERVER / "ClientManager.cpp", SERVER / "ServerContext.cpp",
+                        "-I", SERVER, "-I", ROOT / "third_party", entry, SERVER / "ClientHandler.cpp",
+                        SERVER / "ClientManager.cpp",
                         "-lws2_32", "-o", exe], check=True)
         log = Path(temp.name) / "server.log"
         with log.open("wb") as output:

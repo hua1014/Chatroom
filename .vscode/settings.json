@@ -1,4 +1,4 @@
 {
-    "cmake.sourceDirectory": "${workspaceFolder}/ChatRoom_client",
+    "cmake.sourceDirectory": "${workspaceFolder}",
     "C_Cpp.debugShortcut": false
 }

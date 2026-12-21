@@ -1,9 +1,0 @@
-# 编译产物
-build/
-*.exe
-*.o
-*.log
-
-# Python 测试缓存
-__pycache__/
-*.pyc
